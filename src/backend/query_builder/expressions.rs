@@ -15,7 +15,7 @@ pub(crate) fn prepare_expr_common<B: QueryBuilder>(
 ) -> Result<(), RenderError> {
     match simple_expr {
         Expr::Column(column_ref) => {
-            prepare_column_ref(builder, column_ref, sql)?;
+            prepare_column_ref(builder, column_ref, sql);
         }
         Expr::Tuple(exprs) => {
             values::prepare_tuple(builder, exprs, sql)?;
@@ -89,16 +89,14 @@ pub(crate) fn prepare_expr_common<B: QueryBuilder>(
         Expr::CustomWithExpr(expr) => {
             for part in &expr.parts {
                 match part {
-                    crate::expr::CustomExprPart::Text(text) => sql.write_str(text).unwrap(),
-                    crate::expr::CustomExprPart::Expression(expr) => {
-                        builder.prepare_expr(expr, sql)?
-                    }
+                    CustomExprPart::Text(text) => sql.write_str(text).unwrap(),
+                    CustomExprPart::Expression(expr) => builder.prepare_expr(expr, sql)?,
                 }
             }
         }
         Expr::Invalid(error) => return Err(error.clone()),
         Expr::Keyword(keyword) => {
-            values::prepare_keyword(builder, keyword, sql)?;
+            values::prepare_keyword(builder, keyword, sql);
         }
         Expr::AsEnum(_, expr) => {
             builder.prepare_expr(expr, sql)?;
@@ -280,7 +278,7 @@ pub(crate) fn prepare_column_ref<B: QueryBuilder>(
     builder: &B,
     column_ref: &ColumnRef,
     sql: &mut impl SqlWriter,
-) -> Result<(), RenderError> {
+) {
     match column_ref {
         ColumnRef::Column(ColumnName(table_name, column)) => {
             if let Some(table_name) = table_name {
@@ -297,7 +295,6 @@ pub(crate) fn prepare_column_ref<B: QueryBuilder>(
             sql.write_str("*").unwrap();
         }
     }
-    Ok(())
 }
 
 pub(super) fn prepare_un_oper<B: QueryBuilder>(
@@ -345,7 +342,6 @@ pub(crate) fn prepare_bin_oper_common<B: QueryBuilder>(
         BinOper::Custom(raw) => raw,
         BinOper::BitAnd => "&",
         BinOper::BitOr => "|",
-        #[allow(unreachable_patterns)]
         _ => {
             return Err(RenderError::Unsupported(format!(
                 "{bin_oper:?} needs a backend-specific builder"

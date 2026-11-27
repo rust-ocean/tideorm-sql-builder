@@ -184,16 +184,16 @@ fn an_element_equals_a_scalar_by_type_and_value() {
 #[test]
 fn a_number_past_every_exponent_has_no_scale() {
     assert_eq!(
-        super::decimal_parts("-12.50e3"),
+        decimal_parts("-12.50e3"),
         (true, "125".to_string(), Some(2))
     );
-    assert_eq!(super::decimal_parts("0.000").1, "");
+    assert_eq!(decimal_parts("0.000").1, "");
     for text in [
         "1e99999999999999999999",
         "10e9223372036854775807",
         "1.5e-9223372036854775808",
     ] {
-        assert_eq!(super::decimal_parts(text).2, None, "{text}");
+        assert_eq!(decimal_parts(text).2, None, "{text}");
     }
 }
 

@@ -1,5 +1,7 @@
 # tideorm-sql-builder
 
+> Part of [TideORM](https://github.com/mohamadzoh/tideorm), released with it. To use TideORM in an application, depend on [`tideorm`](https://crates.io/crates/tideorm); this crate is not meant to be used on its own.
+
 The SQL statement builder TideORM's engine renders with (lib `sql_builder`),
 re-exported as `tideorm::orm::sql_builder`: statements, conditions, values and
 the per-backend query builders and dialects for PostgreSQL, MySQL, MariaDB

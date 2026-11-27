@@ -83,7 +83,7 @@ pub(super) fn prepare_on_conflict_target_constraint<B: QueryBuilder>(
     sql: &mut impl SqlWriter,
 ) {
     sql.write_str("ON CONSTRAINT ").unwrap();
-    crate::backend::write_identifier(sql, builder.quote(), constraint);
+    write_identifier(sql, builder.quote(), constraint);
 }
 
 pub(super) fn prepare_on_conflict_action<B: QueryBuilder>(
@@ -152,13 +152,12 @@ pub(super) fn prepare_on_conflict_excluded_table<B: QueryBuilder>(
     builder: &B,
     col: &DynIden,
     sql: &mut impl SqlWriter,
-) -> Result<(), RenderError> {
+) {
     sql.write_char(builder.quote().left()).unwrap();
     sql.write_str("excluded").unwrap();
     sql.write_char(builder.quote().right()).unwrap();
     sql.write_str(".").unwrap();
     builder.prepare_iden(col, sql);
-    Ok(())
 }
 
 pub(super) fn prepare_on_conflict_condition<B: QueryBuilder>(
@@ -187,7 +186,7 @@ pub(super) fn prepare_returning<B: QueryBuilder>(
                         sql.write_str(", ").unwrap();
                     },
                     do {
-                        expressions::prepare_column_ref(builder, column_ref, sql)?;
+                        expressions::prepare_column_ref(builder, column_ref, sql);
                     }
                 );
             }

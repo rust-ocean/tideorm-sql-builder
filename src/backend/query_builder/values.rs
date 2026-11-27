@@ -97,7 +97,7 @@ pub(super) fn prepare_keyword<B: QueryBuilder>(
     _builder: &B,
     keyword: &Keyword,
     sql: &mut impl SqlWriter,
-) -> Result<(), RenderError> {
+) {
     match keyword {
         Keyword::Null => sql.write_str("NULL").unwrap(),
         Keyword::CurrentDate => sql.write_str("CURRENT_DATE").unwrap(),
@@ -106,23 +106,6 @@ pub(super) fn prepare_keyword<B: QueryBuilder>(
         Keyword::Default => sql.write_str("DEFAULT").unwrap(),
         Keyword::Custom(iden) => sql.write_str(&iden.0).unwrap(),
     }
-    Ok(())
-}
-
-pub(crate) fn value_to_string<B: QueryBuilder>(
-    builder: &B,
-    v: &Value,
-) -> Result<String, RenderError> {
-    value_to_string_common(builder, v)
-}
-
-pub(super) fn value_to_string_common<B: QueryBuilder>(
-    builder: &B,
-    v: &Value,
-) -> Result<String, RenderError> {
-    let mut s = String::new();
-    builder.write_value(&mut s, v)?;
-    Ok(s)
 }
 
 pub(super) fn write_value<B: QueryBuilder>(

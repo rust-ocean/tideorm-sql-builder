@@ -394,7 +394,7 @@ impl Expr {
         s: T,
         v: I,
         builder: &impl QueryBuilder,
-    ) -> Result<Self, crate::error::RenderError>
+    ) -> Result<Self, RenderError>
     where
         T: Into<Cow<'static, str>>,
         V: Into<Value>,
@@ -446,7 +446,7 @@ impl Expr {
         s: T,
         expr: E,
         builder: &impl QueryBuilder,
-    ) -> Result<Self, crate::error::RenderError>
+    ) -> Result<Self, RenderError>
     where
         T: Into<Cow<'static, str>>,
         E: Into<Self>,
@@ -459,11 +459,12 @@ impl Expr {
         s: T,
         v: I,
         builder: &impl QueryBuilder,
-    ) -> Result<Self, crate::error::RenderError>
+    ) -> Result<Self, RenderError>
     where
         T: Into<Cow<'static, str>>,
         I: IntoIterator<Item = Expr>,
     {
-        CustomExpr::new(&s.into(), v.into_iter().collect(), builder).map(Self::CustomWithExpr)
+        CustomExpr::new(&s.into(), &v.into_iter().collect::<Vec<_>>(), builder)
+            .map(Self::CustomWithExpr)
     }
 }

@@ -2,13 +2,13 @@ use crate::*;
 
 /// `mutation_limits`: whether the backend has `UPDATE`/`DELETE .. LIMIT`;
 /// PostgreSQL and the bundled SQLite refuse it.
-fn limits(builder: impl QueryBuilder, mutation_limits: bool) {
+fn limits(builder: &impl QueryBuilder, mutation_limits: bool) {
     let select = Query::select()
         .expr(Expr::val(" LIMIT "))
         .limit(7)
         .offset(2)
         .to_owned();
-    let (sql, values) = select.build_any(&builder).unwrap();
+    let (sql, values) = select.build_any(builder).unwrap();
     assert!(sql.contains(" LIMIT 7 OFFSET "));
     assert_eq!(values, Values(vec![" LIMIT ".into(), 2u64.into()]));
     let update = Query::update()
@@ -17,11 +17,11 @@ fn limits(builder: impl QueryBuilder, mutation_limits: bool) {
         .limit(9)
         .to_owned();
     if mutation_limits {
-        let (sql, values) = update.build_any(&builder).unwrap();
+        let (sql, values) = update.build_any(builder).unwrap();
         assert!(sql.ends_with(" LIMIT 9"));
         assert_eq!(values, Values(vec![8.into()]));
     } else {
-        assert!(update.build_any(&builder).is_err());
+        assert!(update.build_any(builder).is_err());
     }
     let delete = Query::delete()
         .from_table("rows")
@@ -29,11 +29,11 @@ fn limits(builder: impl QueryBuilder, mutation_limits: bool) {
         .limit(0)
         .to_owned();
     if mutation_limits {
-        let (sql, values) = delete.build_any(&builder).unwrap();
+        let (sql, values) = delete.build_any(builder).unwrap();
         assert!(sql.ends_with(" LIMIT 0"));
         assert_eq!(values, Values(vec![8.into()]));
     } else {
-        assert!(delete.build_any(&builder).is_err());
+        assert!(delete.build_any(builder).is_err());
     }
     let nested = Query::select()
         .expr(Expr::val(1))
@@ -43,7 +43,7 @@ fn limits(builder: impl QueryBuilder, mutation_limits: bool) {
     let (sql, values) = Query::select()
         .expr(Expr::col("n").in_subquery(nested))
         .limit(3)
-        .build_any(&builder)
+        .build_any(builder)
         .unwrap();
     assert!(sql.contains("LIMIT 18446744073709551615 OFFSET "));
     assert!(sql.ends_with(" LIMIT 3"));
@@ -52,9 +52,9 @@ fn limits(builder: impl QueryBuilder, mutation_limits: bool) {
 
 #[test]
 fn every_limit_is_literal_and_offsets_remain_bound() {
-    limits(MysqlQueryBuilder, true);
-    limits(PostgresQueryBuilder, false);
-    limits(SqliteQueryBuilder, false);
+    limits(&MysqlQueryBuilder, true);
+    limits(&PostgresQueryBuilder, false);
+    limits(&SqliteQueryBuilder, false);
 }
 
 #[test]
@@ -114,18 +114,22 @@ fn active_default_rows_respects_sources_columns_and_usize_counts() {
 
 #[test]
 fn unicode_char_literals_use_the_same_escaping_as_strings() {
-    fn check(builder: impl QueryBuilder) {
+    fn check(builder: &impl QueryBuilder) {
+        let literal = |value: Value| {
+            let mut sql = String::new();
+            builder.write_value(&mut sql, &value).unwrap();
+            sql
+        };
         for character in ['\u{03bb}', '\u{e9}', '\'', '\u{1f642}', '\u{0141}'] {
             assert_eq!(
-                values::value_to_string(&builder, &Value::Char(Some(character))).unwrap(),
-                values::value_to_string(&builder, &Value::String(Some(character.to_string())))
-                    .unwrap()
+                literal(Value::Char(Some(character))),
+                literal(Value::String(Some(character.to_string())))
             );
         }
     }
-    check(MysqlQueryBuilder);
-    check(PostgresQueryBuilder);
-    check(SqliteQueryBuilder);
+    check(&MysqlQueryBuilder);
+    check(&PostgresQueryBuilder);
+    check(&SqliteQueryBuilder);
 }
 
 #[test]
@@ -182,11 +186,34 @@ fn malformed_tuple_and_json_conversions_return_errors() {
     assert!(
         <(i32, i32, i32, i32)>::from_value_tuple(ValueTuple::Many(vec!["bad".into(); 4])).is_err()
     );
-    assert!(value_to_json_value(&Value::Bytes(Some(vec![255]))).is_err());
-    assert_eq!(
-        value_to_json_value(&Value::Bytes(Some(b"hello".to_vec()))).unwrap(),
-        serde_json::json!("hello")
-    );
+}
+
+/// A value reads into JSON as serde writes it, so the document deserializes
+/// back into its Rust type.
+#[test]
+fn json_values_are_what_serde_writes() {
+    use std::str::FromStr;
+
+    let date = chrono::NaiveDate::from_ymd_opt(2026, 11, 24).unwrap();
+    let decimal = rust_decimal::Decimal::from_str("0.10000000000000000001").unwrap();
+    let cases = [
+        (Value::from(date), serde_json::json!("2026-11-24")),
+        (
+            Value::from(date.and_hms_opt(8, 30, 0).unwrap()),
+            serde_json::json!("2026-11-24T08:30:00"),
+        ),
+        (
+            Value::from(decimal),
+            serde_json::json!("0.10000000000000000001"),
+        ),
+        (
+            Value::Bytes(Some(vec![255, 0])),
+            serde_json::json!([255, 0]),
+        ),
+    ];
+    for (value, expected) in cases {
+        assert_eq!(value_to_json_value(&value).unwrap(), expected);
+    }
 }
 #[test]
 fn array_conversion_rejects_wrong_elements_without_panicking() {
@@ -197,11 +224,6 @@ fn array_conversion_rejects_wrong_elements_without_panicking() {
     assert!(<Vec<i32> as ValueType>::try_from(invalid).is_err());
     let invalid = Value::Array(ArrayType::Int, Some(Box::new(vec![Value::Int(None)])));
     assert!(<Vec<i32> as ValueType>::try_from(invalid).is_err());
-    let invalid_json = Value::Array(
-        ArrayType::Bytes,
-        Some(Box::new(vec![Value::Bytes(Some(vec![255]))])),
-    );
-    assert!(value_to_json_value(&invalid_json).is_err());
     assert_eq!(
         <Vec<i32> as ValueType>::try_from(vec![1, 2].into()).unwrap(),
         vec![1, 2]

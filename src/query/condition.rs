@@ -132,7 +132,6 @@ impl Condition {
     ///     r#"SELECT `image` FROM `glyph` WHERE `glyph`.`image` LIKE 'A%'"#
     /// );
     /// ```
-    #[allow(clippy::should_implement_trait)]
     pub fn add_option<C>(self, other: Option<C>) -> Self
     where
         C: Into<Condition>,

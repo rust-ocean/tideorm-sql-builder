@@ -1,7 +1,6 @@
 use super::*;
 
 #[test]
-#[allow(clippy::approx_constant)]
 fn insert_2() {
     let query = Query::insert()
         .into_table("glyph")
@@ -18,7 +17,6 @@ fn insert_2() {
 }
 
 #[test]
-#[allow(clippy::approx_constant)]
 fn insert_3() {
     assert_eq!(
         Query::insert()
@@ -37,7 +35,7 @@ fn insert_3() {
 
 #[test]
 fn insert_enum_literal_cast() {
-    let value = sql_builder::Enum {
+    let value = Enum {
         type_name: "FontSizeEnum".to_owned().into(),
         value: "large".into(),
     };
@@ -58,7 +56,7 @@ fn insert_enum_array_param_cast() {
     let value = Value::Array(
         ArrayType::Enum(Box::new("FontSizeEnum".to_owned().into())),
         Some(Box::new(vec![
-            sql_builder::Enum {
+            Enum {
                 type_name: "FontSizeEnum".to_owned().into(),
                 value: "large".into(),
             }

@@ -1,5 +1,4 @@
 use super::*;
-use crate::values;
 
 type_to_box_value!(Json, Json, JsonBinary);
 type_ref_clone_to_value!(Json);
@@ -18,7 +17,6 @@ impl Value {
 }
 
 /// Convert value to json value
-#[allow(clippy::many_single_char_names)]
 pub fn value_to_json_value(value: &Value) -> Result<Json, ValueTypeErr> {
     Ok(match value {
         Value::Bool(None)
@@ -61,28 +59,19 @@ pub fn value_to_json_value(value: &Value) -> Result<Json, ValueTypeErr> {
         Value::String(Some(s)) => Json::String(s.clone()),
         Value::Enum(OptionEnum::Some(v)) => Json::String(v.value.to_string()),
         Value::Char(Some(v)) => Json::String(v.to_string()),
-        Value::Bytes(Some(s)) => Json::String(
-            std::str::from_utf8(s)
-                .map_err(|_| ValueTypeErr)?
-                .to_string(),
-        ),
         Value::Json(Some(v)) => v.as_ref().clone(),
 
-        Value::ChronoDate(Some(_))
-        | Value::ChronoTime(Some(_))
-        | Value::ChronoDateTime(Some(_))
-        | Value::ChronoDateTimeWithTimeZone(Some(_))
-        | Value::ChronoDateTimeUtc(Some(_))
-        | Value::ChronoDateTimeLocal(Some(_)) => {
-            values::value_to_string(&CommonSqlQueryBuilder, value)
-                .map_err(|_| ValueTypeErr)?
-                .into()
-        }
-
-        Value::Decimal(Some(v)) => {
-            use rust_decimal::prelude::ToPrimitive;
-            v.to_f64().unwrap().into()
-        }
+        // As serde writes them, so a document holding the value reads back as
+        // its Rust type: a date as `"2026-11-24"`, a decimal as its exact text,
+        // bytes as an array of numbers.
+        Value::ChronoDate(Some(v)) => serialized(v)?,
+        Value::ChronoTime(Some(v)) => serialized(v)?,
+        Value::ChronoDateTime(Some(v)) => serialized(v)?,
+        Value::ChronoDateTimeWithTimeZone(Some(v)) => serialized(v)?,
+        Value::ChronoDateTimeUtc(Some(v)) => serialized(v)?,
+        Value::ChronoDateTimeLocal(Some(v)) => serialized(v)?,
+        Value::Decimal(Some(v)) => serialized(v)?,
+        Value::Bytes(Some(v)) => serialized(v)?,
 
         Value::Uuid(Some(v)) => Json::String(v.to_string()),
         Value::Array(_, Some(v)) => Json::Array(
@@ -91,4 +80,8 @@ pub fn value_to_json_value(value: &Value) -> Result<Json, ValueTypeErr> {
                 .collect::<Result<_, _>>()?,
         ),
     })
+}
+
+fn serialized(value: &impl serde::Serialize) -> Result<Json, ValueTypeErr> {
+    serde_json::to_value(value).map_err(|_| ValueTypeErr)
 }

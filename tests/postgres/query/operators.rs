@@ -135,7 +135,7 @@ fn test_issue_674_nested_logical() {
     let x_op_y = |x, op, y| Expr::Binary(Box::new(x), op, Box::new(y));
     let t_or_t = x_op_y(t.clone(), BinOper::Or, t.clone());
     let t_or_t_or_f = x_op_y(t_or_t, BinOper::Or, f);
-    let t_or_t_or_f_and_t = x_op_y(t_or_t_or_f.clone(), BinOper::And, t);
+    let t_or_t_or_f_and_t = x_op_y(t_or_t_or_f, BinOper::And, t);
 
     assert_eq!(
         Query::select()

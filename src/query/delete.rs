@@ -84,7 +84,6 @@ impl DeleteStatement {
     ///     r#"DELETE FROM "glyph" WHERE "id" = 1"#
     /// );
     /// ```
-    #[allow(clippy::wrong_self_convention)]
     pub fn from_table<T>(&mut self, tbl_ref: T) -> &mut Self
     where
         T: IntoTableRef,

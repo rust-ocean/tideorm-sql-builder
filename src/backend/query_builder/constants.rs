@@ -56,7 +56,7 @@ pub(super) fn insert_default_values<B: QueryBuilder>(
     builder: &B,
     num_rows: usize,
     sql: &mut impl SqlWriter,
-) -> Result<(), RenderError> {
+) {
     sql.write_str("VALUES ").unwrap();
     if num_rows > 0 {
         sql.write_str(builder.insert_default_keyword()).unwrap();
@@ -66,5 +66,4 @@ pub(super) fn insert_default_values<B: QueryBuilder>(
             sql.write_str(builder.insert_default_keyword()).unwrap();
         }
     }
-    Ok(())
 }

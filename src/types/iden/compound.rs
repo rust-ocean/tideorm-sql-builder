@@ -193,26 +193,6 @@ impl TableRef {
             Self::FunctionCall(func, _) => Self::FunctionCall(func, alias.into_iden()),
         }
     }
-
-    #[doc(hidden)]
-    pub fn builder_table(&self) -> &DynIden {
-        match self {
-            TableRef::Table(TableName(_, tbl), _)
-            | TableRef::SubQuery(_, tbl)
-            | TableRef::ValuesList(_, tbl)
-            | TableRef::FunctionCall(_, tbl) => tbl,
-        }
-    }
-
-    #[doc(hidden)]
-    pub fn builder_table_alias(&self) -> Option<&DynIden> {
-        match self {
-            TableRef::Table(_, None) | TableRef::SubQuery(_, _) | TableRef::ValuesList(_, _) => {
-                None
-            }
-            TableRef::Table(_, Some(alias)) | TableRef::FunctionCall(_, alias) => Some(alias),
-        }
-    }
 }
 
 impl<T> From<T> for TableRef

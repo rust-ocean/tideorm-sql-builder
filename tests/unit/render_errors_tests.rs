@@ -59,9 +59,7 @@ fn incomplete_with_queries_return_errors() {
 
 #[test]
 fn unsupported_query_constructs_return_errors() {
-    let query = Query::select()
-        .expr(extension::postgres::PgFunc::gen_random_uuid())
-        .to_owned();
+    let query = Query::select().expr(PgFunc::gen_random_uuid()).to_owned();
     query_error(&query, MysqlQueryBuilder);
     query_error(&query, SqliteQueryBuilder);
     let query = Query::select()
@@ -94,19 +92,19 @@ fn unsupported_query_constructs_return_errors() {
 
 #[test]
 fn empty_membership_has_no_bindings_and_preserves_parameter_order() {
-    fn check(builder: impl QueryBuilder, expected: &str) {
+    fn check(builder: &impl QueryBuilder, expected: &str) {
         let query = Query::select()
             .expr(Expr::col("v").is_in(Vec::<i32>::new()))
             .expr(Expr::col("v").is_not_in(Vec::<i32>::new()))
             .expr(Expr::val(9))
             .to_owned();
-        let (sql, values) = query.build_any(&builder).unwrap();
+        let (sql, values) = query.build_any(builder).unwrap();
         assert_eq!(sql, expected);
         assert_eq!(values, Values(vec![9.into()]));
     }
-    check(PostgresQueryBuilder, "SELECT 1 = 2, 1 = 1, $1");
-    check(MysqlQueryBuilder, "SELECT 1 = 2, 1 = 1, ?");
-    check(SqliteQueryBuilder, "SELECT 1 = 2, 1 = 1, ?");
+    check(&PostgresQueryBuilder, "SELECT 1 = 2, 1 = 1, $1");
+    check(&MysqlQueryBuilder, "SELECT 1 = 2, 1 = 1, ?");
+    check(&SqliteQueryBuilder, "SELECT 1 = 2, 1 = 1, ?");
 }
 #[test]
 fn malformed_enum_arrays_fail_in_parameters_literals_and_display() {

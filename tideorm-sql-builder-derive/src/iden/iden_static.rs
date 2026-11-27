@@ -5,7 +5,7 @@ pub fn expand(input: DeriveInput) -> TokenStream {
         ident, data, attrs, ..
     } = input;
 
-    let table_name = match get_table_name(&ident, attrs) {
+    let table_name = match get_table_name(&ident, &attrs) {
         Ok(v) => v,
         Err(e) => return e.to_compile_error().into(),
     };

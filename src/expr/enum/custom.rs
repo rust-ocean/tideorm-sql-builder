@@ -19,7 +19,7 @@ pub(crate) enum CustomExprPart {
 impl CustomExpr {
     pub(crate) fn new(
         sql: &str,
-        values: Vec<Expr>,
+        values: &[Expr],
         builder: &impl QueryBuilder,
     ) -> Result<Self, RenderError> {
         let parts = parameter_tokens(sql, values.len(), builder, true)?

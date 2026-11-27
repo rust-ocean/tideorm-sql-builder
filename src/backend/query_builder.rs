@@ -23,7 +23,7 @@ pub trait QueryBuilder:
 
     /// Whose lexical rules SQL text written for this builder follows: where
     /// its strings, comments and markers begin and end.
-    fn lexer_dialect(&self) -> crate::lexer::Dialect;
+    fn lexer_dialect(&self) -> lexer::Dialect;
 
     /// Prefix for tuples in VALUES list (e.g. ROW for MySQL)
     fn values_list_tuple_prefix(&self) -> &str {
@@ -74,7 +74,8 @@ pub trait QueryBuilder:
         column: &DynIden,
         sql: &mut impl SqlWriter,
     ) -> Result<(), RenderError> {
-        statements::prepare_update_column(self, table, from, column, sql)
+        statements::prepare_update_column(self, table, from, column, sql);
+        Ok(())
     }
 
     fn prepare_update_condition(
@@ -152,7 +153,8 @@ pub trait QueryBuilder:
         cte: &CommonTableExpression,
         sql: &mut impl SqlWriter,
     ) -> Result<(), RenderError> {
-        functions::prepare_with_query_clause_materialization(self, cte, sql)
+        functions::prepare_with_query_clause_materialization(self, cte, sql);
+        Ok(())
     }
 
     #[doc(hidden)]
@@ -255,7 +257,8 @@ pub trait QueryBuilder:
         col: &DynIden,
         sql: &mut impl SqlWriter,
     ) -> Result<(), RenderError> {
-        conflict::prepare_on_conflict_excluded_table(self, col, sql)
+        conflict::prepare_on_conflict_excluded_table(self, col, sql);
+        Ok(())
     }
 
     #[doc(hidden)]
@@ -396,7 +399,8 @@ pub trait QueryBuilder:
         num_rows: usize,
         sql: &mut impl SqlWriter,
     ) -> Result<(), RenderError> {
-        constants::insert_default_values(self, num_rows, sql)
+        constants::insert_default_values(self, num_rows, sql);
+        Ok(())
     }
 }
 

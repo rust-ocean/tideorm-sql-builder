@@ -255,7 +255,6 @@ macro_rules! type_to_value {
     };
 }
 
-#[allow(unused_imports)]
 pub(crate) use type_to_value;
 
 type_to_value!(bool, Bool, Boolean);
@@ -312,7 +311,6 @@ pub(crate) use type_ref_clone_to_value;
 
 type_ref_clone_to_value!(Vec<u8>);
 
-#[allow(unused_macros)]
 macro_rules! type_to_box_value {
     ( $type: ty, $name: ident, $col_type: expr ) => {
         impl From<$type> for Value {
@@ -357,5 +355,4 @@ macro_rules! type_to_box_value {
     };
 }
 
-#[allow(unused_imports)]
 pub(crate) use type_to_box_value;

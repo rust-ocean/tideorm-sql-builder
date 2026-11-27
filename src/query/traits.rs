@@ -32,7 +32,7 @@ pub trait QueryStatementBuilder: Debug + Into<SubQueryStatement> {
         &self,
         query_builder: &impl QueryBuilder,
         sql: &mut impl SqlWriter,
-    ) -> std::result::Result<(), RenderError>;
+    ) -> Result<(), RenderError>;
 
     fn into_sub_query_statement(self) -> SubQueryStatement {
         self.into()
@@ -147,7 +147,7 @@ pub trait QueryStatementWriter: QueryStatementBuilder {
         &self,
         query_builder: T,
         sql: &mut impl SqlWriter,
-    ) -> std::result::Result<(), RenderError> {
+    ) -> Result<(), RenderError> {
         self.build_collect_any_into(&query_builder, sql)
     }
 }

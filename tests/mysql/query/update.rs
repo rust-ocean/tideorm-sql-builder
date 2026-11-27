@@ -124,9 +124,11 @@ fn mariadb_returns_from_a_single_table_update_only() {
             .unwrap(),
         "UPDATE `glyph` SET `aspect` = 1 WHERE `glyph`.`id` = 1 RETURNING `id`"
     );
-    let joined = update.clone().from("character").to_owned();
+    let mut joined = update;
+    joined.from("character");
     assert!(joined.to_string(MariaDbDialect).is_ok());
-    let joined_returning = joined.clone().returning_col(("glyph", "id")).to_owned();
+    let mut joined_returning = joined;
+    joined_returning.returning_col(("glyph", "id"));
     assert_eq!(
         joined_returning.to_string(MariaDbDialect).unwrap_err(),
         RenderError::Unsupported(

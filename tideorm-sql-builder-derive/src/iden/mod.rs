@@ -24,7 +24,7 @@ pub fn expand(input: DeriveInput) -> TokenStream {
         ident, data, attrs, ..
     } = input;
 
-    let table_name = match get_table_name(&ident, attrs) {
+    let table_name = match get_table_name(&ident, &attrs) {
         Ok(v) => v,
         Err(e) => return e.to_compile_error().into(),
     };
@@ -128,8 +128,8 @@ where
     }
 }
 
-fn get_table_name(ident: &proc_macro2::Ident, attrs: Vec<Attribute>) -> Result<String, syn::Error> {
-    let table_name = match find_attr(&attrs) {
+fn get_table_name(ident: &proc_macro2::Ident, attrs: &[Attribute]) -> Result<String, syn::Error> {
+    let table_name = match find_attr(attrs) {
         Some(att) => match att.try_into()? {
             IdenAttr::Rename(lit) => lit,
             _ => return Err(syn::Error::new_spanned(att, ErrorMsg::ContainerAttr)),

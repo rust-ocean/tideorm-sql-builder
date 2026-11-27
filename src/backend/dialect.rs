@@ -370,10 +370,7 @@ pub(crate) fn json_text(value: &serde_json::Value) -> Value {
 /// The JSON document a JSON-array element binds: a JSON value as itself, SQL
 /// NULL as `null`, and anything else as its JSON reading.
 pub(crate) fn document(value: &Value) -> serde_json::Value {
-    match value {
-        Value::Json(Some(json)) => json.as_ref().clone(),
-        other => crate::value_to_json_value(other).unwrap_or(serde_json::Value::Null),
-    }
+    crate::value_to_json_value(value).unwrap_or(serde_json::Value::Null)
 }
 
 /// The steps a JSON existence test follows: a key's one member, or a path's,

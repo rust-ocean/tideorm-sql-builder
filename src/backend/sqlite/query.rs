@@ -1,8 +1,8 @@
 use super::*;
 
 impl QueryBuilder for SqliteQueryBuilder {
-    fn lexer_dialect(&self) -> crate::lexer::Dialect {
-        crate::lexer::Dialect::Sqlite
+    fn lexer_dialect(&self) -> lexer::Dialect {
+        lexer::Dialect::Sqlite
     }
 
     fn prepare_expr(

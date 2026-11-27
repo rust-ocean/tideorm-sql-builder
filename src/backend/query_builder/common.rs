@@ -45,8 +45,8 @@ impl OperLeftAssocDecider for CommonSqlQueryBuilder {}
 impl PrecedenceDecider for CommonSqlQueryBuilder {}
 
 impl QueryBuilder for CommonSqlQueryBuilder {
-    fn lexer_dialect(&self) -> crate::lexer::Dialect {
-        crate::lexer::Dialect::Any
+    fn lexer_dialect(&self) -> lexer::Dialect {
+        lexer::Dialect::Any
     }
 
     fn prepare_select_into(

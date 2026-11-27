@@ -114,7 +114,7 @@ macro_rules! mysql_family_query_builder {
                         None => name.clone(),
                     };
                     let column_name = ColumnName(Some(target), column.clone());
-                    expressions::prepare_column_ref(self, &ColumnRef::Column(column_name), sql)?;
+                    expressions::prepare_column_ref(self, &ColumnRef::Column(column_name), sql);
                     return Ok(());
                 }
                 self.prepare_iden(column, sql);

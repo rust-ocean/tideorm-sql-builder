@@ -36,7 +36,7 @@ pub enum Expr {
     Custom(Cow<'static, str>),
     CustomWithExpr(CustomExpr),
     /// A construction error deferred until execution.
-    Invalid(crate::error::RenderError),
+    Invalid(RenderError),
     Keyword(Keyword),
     AsEnum(DynIden, Box<Expr>),
     Case(Box<CaseStatement>),

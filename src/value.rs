@@ -21,7 +21,6 @@ pub mod prelude {
 
     pub use uuid::{self, Uuid};
 }
-#[allow(unused_imports)]
 use prelude::*;
 
 mod binding_hash;
@@ -152,7 +151,6 @@ pub enum Value {
     Enum(OptionEnum),
     Char(Option<char>),
 
-    #[allow(clippy::box_collection)]
     Bytes(Option<Vec<u8>>),
 
     Json(Option<Box<Json>>),
@@ -188,12 +186,12 @@ pub const VALUE_SIZE: usize = check_value_size();
 const MAX_VALUE_SIZE: usize = 32;
 
 const fn check_value_size() -> usize {
-    if std::mem::size_of::<Value>() > MAX_VALUE_SIZE {
+    if size_of::<Value>() > MAX_VALUE_SIZE {
         panic!(
             "the size of Value shouldn't be greater than the expected MAX_VALUE_SIZE (32 bytes by default)"
         )
     }
-    std::mem::size_of::<Value>()
+    size_of::<Value>()
 }
 
 impl Value {
@@ -373,14 +371,12 @@ impl Value {
     }
 
     pub fn array_type(&self) -> ArrayType {
-        #[allow(unused_imports)]
         use std::ops::Deref;
 
         fn array_type_of<V: ValueType>(_: &Option<V>) -> ArrayType {
             V::array_type()
         }
 
-        #[allow(dead_code)]
         fn array_type_of_ref<V: ValueType>(_: Option<&V>) -> ArrayType {
             V::array_type()
         }

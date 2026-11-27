@@ -200,7 +200,7 @@ pub(super) fn prepare_with_query_clause_materialization<B: QueryBuilder>(
     _builder: &B,
     cte: &CommonTableExpression,
     sql: &mut impl SqlWriter,
-) -> Result<(), RenderError> {
+) {
     if let Some(materialized) = cte.materialized {
         if !materialized {
             sql.write_str("NOT MATERIALIZED ")
@@ -209,7 +209,6 @@ pub(super) fn prepare_with_query_clause_materialization<B: QueryBuilder>(
         }
         .unwrap()
     }
-    Ok(())
 }
 
 pub(super) fn prepare_with_clause_start<B: QueryBuilder>(

@@ -115,7 +115,7 @@ impl JsonTests {
                 all_of(checks)
             }
             scalar if top_level => {
-                let equal = self.scalar_equals(node, scalar);
+                let equal = Self::scalar_equals(node, scalar);
                 let element = self.some_element(node, scalar);
                 bound!(
                     "(",
@@ -125,7 +125,7 @@ impl JsonTests {
                     "))"
                 )
             }
-            scalar => self.scalar_equals(node, scalar),
+            scalar => Self::scalar_equals(node, scalar),
         }
     }
 
@@ -173,11 +173,11 @@ impl JsonTests {
                 let scalars: Vec<BoundSql> = elements
                     .iter()
                     .filter(|element| !element.is_array() && !element.is_object())
-                    .map(|element| self.scalar_equals(node, element))
+                    .map(|element| Self::scalar_equals(node, element))
                     .collect();
                 bound!("(", array, " OR ", any_of(scalars), ")")
             }
-            scalar => self.scalar_equals(node, scalar),
+            scalar => Self::scalar_equals(node, scalar),
         }
     }
 
@@ -237,7 +237,7 @@ impl JsonTests {
                 }
                 all_of(checks)
             }
-            scalar => self.scalar_equals(node, scalar),
+            scalar => Self::scalar_equals(node, scalar),
         }
     }
 
@@ -296,7 +296,7 @@ impl JsonTests {
         )
     }
 
-    fn scalar_equals(&self, node: &Node, scalar: &serde_json::Value) -> BoundSql {
+    fn scalar_equals(node: &Node, scalar: &serde_json::Value) -> BoundSql {
         use serde_json::Value as Json;
 
         match scalar {

@@ -66,7 +66,6 @@ impl UpdateStatement {
 
     /// Specify which table to update; see [`UpdateStatement::values`] for an
     /// example.
-    #[allow(clippy::wrong_self_convention)]
     pub fn table<T>(&mut self, tbl_ref: T) -> &mut Self
     where
         T: IntoTableRef,

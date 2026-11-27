@@ -177,7 +177,7 @@ pub enum PgInterval {
 }
 
 // All possible inputs to DATE_TRUNC (https://www.postgresql.org/docs/current/functions-datetime.html#FUNCTIONS-DATETIME-TRUNC)
-#[derive(Debug, Clone, Eq, PartialEq)]
+#[derive(Debug, Clone, Copy, Eq, PartialEq)]
 pub enum PgDateTruncUnit {
     Microseconds,
     Milliseconds,

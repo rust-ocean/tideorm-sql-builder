@@ -110,7 +110,13 @@ pub(crate) fn prepare_select_statement<B: QueryBuilder>(
     sql: &mut impl SqlWriter,
 ) -> Result<(), RenderError> {
     if let Some(custom) = &select.custom {
-        return builder.prepare_expr(&custom.clone().into(), sql);
+        for part in custom.parts() {
+            match part {
+                BoundPart::Sql(text) => sql.write_str(text).unwrap(),
+                BoundPart::Value(value) => builder.prepare_value(value.clone(), sql)?,
+            }
+        }
+        return Ok(());
     }
 
     if let Some(with) = &select.with {
@@ -187,10 +193,8 @@ pub(crate) fn prepare_select_statement<B: QueryBuilder>(
         sql.write_str(")").unwrap();
     }
 
-    if !select.unions.is_empty() {
-        for (union_type, query) in &select.unions {
-            builder.prepare_union_statement(*union_type, query, sql)?;
-        }
+    for (union_type, query) in &select.unions {
+        builder.prepare_union_statement(*union_type, query, sql)?;
     }
 
     prepare_order_by(builder, &select.orders, sql)?;
@@ -275,9 +279,8 @@ pub(super) fn prepare_update_column<B: QueryBuilder>(
     _from: &[TableRef],
     column: &DynIden,
     sql: &mut impl SqlWriter,
-) -> Result<(), RenderError> {
+) {
     builder.prepare_iden(column, sql);
-    Ok(())
 }
 
 pub(super) fn prepare_update_condition<B: QueryBuilder>(

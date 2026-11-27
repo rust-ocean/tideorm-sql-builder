@@ -54,7 +54,6 @@ fn insert_4() {
 }
 
 #[test]
-#[allow(clippy::approx_constant)]
 fn insert_9() {
     assert_eq!(
         Query::insert()
@@ -68,7 +67,6 @@ fn insert_9() {
 }
 
 #[test]
-#[allow(clippy::approx_constant)]
 fn insert_10() {
     assert_eq!(
         Query::insert()
