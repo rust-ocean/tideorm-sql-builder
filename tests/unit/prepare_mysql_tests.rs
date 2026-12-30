@@ -62,3 +62,16 @@ fn markers_follow_each_backends_lexical_rules() {
         Ok("SELECT 1 ? 2".to_owned())
     );
 }
+
+#[test]
+fn an_inlined_negative_number_opens_no_comment() {
+    assert_eq!(
+        inject_parameters(
+            "price-? > ?",
+            &[(-5).into(), (-1).into()],
+            &MysqlQueryBuilder
+        )
+        .unwrap(),
+        "price- -5 > -1"
+    );
+}

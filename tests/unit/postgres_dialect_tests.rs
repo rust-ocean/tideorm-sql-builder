@@ -45,3 +45,14 @@ fn json_path_existence_renders_jsonb_path_exists_and_keeps_raw_paths() {
     assert_eq!(sql, r#"("doc")::jsonb @? ($1::jsonpath)"#);
     assert_eq!(values, [Value::String(Some("$.a[*] ? (@ > 1)".into()))]);
 }
+
+/// `ILIKE` keeps the column bare, so a trigram index on it still applies.
+#[test]
+fn ignoring_case_uses_ilike_on_the_bare_column() {
+    let (sql, values) = PostgresQueryBuilder
+        .literal_match_ignoring_case(r#""name""#, r"a%_!\", true, true)
+        .unwrap()
+        .build(&PostgresQueryBuilder);
+    assert_eq!(sql, r#""name" ILIKE $1 ESCAPE '!'"#);
+    assert_eq!(values, [Value::String(Some(r"%a!%!_!!\%".into()))]);
+}

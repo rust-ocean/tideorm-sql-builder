@@ -396,7 +396,9 @@ pub(super) fn prepare_logical_chain_oper<B: QueryBuilder>(
         }
         _ => false,
     };
-    let need_parentheses = length > 1 && both_binary;
+    let binds_tighter =
+        builder.inner_expr_well_known_greater_precedence(simple_expr, &BinOper::And.into());
+    let need_parentheses = length > 1 && (both_binary || !binds_tighter);
     if need_parentheses {
         sql.write_str("(").unwrap();
     }

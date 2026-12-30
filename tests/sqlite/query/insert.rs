@@ -511,3 +511,36 @@ fn insert_returning_specific_columns() {
         r#"INSERT INTO "glyph" ("image", "aspect") VALUES ('04108048005887010020060000204E0180400400', 3.1415) RETURNING "id", "image""#
     );
 }
+
+/// SQLite reads `FROM "s" ON` as a join constraint, so the select takes a `WHERE`.
+#[test]
+fn insert_from_select_on_conflict_has_a_where() {
+    let insert = |source: SelectStatement| {
+        Query::insert()
+            .into_table("t")
+            .columns(["id"])
+            .select_from(source)
+            .unwrap()
+            .on_conflict(OnConflict::column("id").do_nothing().to_owned())
+            .to_string(SqliteQueryBuilder)
+            .unwrap()
+    };
+    let ids = || Query::select().column("id").from("s").to_owned();
+    assert_eq!(
+        insert(ids()),
+        r#"INSERT INTO "t" ("id") SELECT "id" FROM "s" WHERE TRUE ON CONFLICT ("id") DO NOTHING"#
+    );
+    assert_eq!(
+        insert(ids().and_where(Expr::col("id").gt(1)).to_owned()),
+        r#"INSERT INTO "t" ("id") SELECT "id" FROM "s" WHERE "id" > 1 ON CONFLICT ("id") DO NOTHING"#
+    );
+    assert_eq!(
+        insert(ids().union(UnionType::All, ids()).to_owned()),
+        [
+            r#"INSERT INTO "t" ("id") SELECT * FROM"#,
+            r#"(SELECT "id" FROM "s" UNION ALL SELECT "id" FROM "s") AS "tideorm_insert_source""#,
+            r#"WHERE TRUE ON CONFLICT ("id") DO NOTHING"#,
+        ]
+        .join(" ")
+    );
+}

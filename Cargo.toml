@@ -1,6 +1,6 @@
 [package]
 name = "tideorm-sql-builder"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 rust-version = "1.94"
 description = "SQL builder for TideORM"
@@ -49,3 +49,11 @@ path = "tests/sqlite/mod.rs"
 [[test]]
 name = "derive-build"
 path = "tests/derive_build.rs"
+
+# Smaller, faster development and test builds; backtraces keep the file and
+# line numbers of this workspace. For a debugger, set CARGO_PROFILE_DEV_DEBUG=full.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

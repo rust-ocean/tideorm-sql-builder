@@ -57,6 +57,7 @@ pub(super) fn prepare_values_rows<B: QueryBuilder>(
             sql.write_str(", ").unwrap();
         },
         do {
+            sql.write_str(builder.values_list_tuple_prefix()).unwrap();
             sql.write_str("(").unwrap();
 
             let mut vals = row.clone().into_iter();

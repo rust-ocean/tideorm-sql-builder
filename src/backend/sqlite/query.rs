@@ -149,6 +149,30 @@ impl QueryBuilder for SqliteQueryBuilder {
         statements::prepare_select_statement(self, &derived, sql)
     }
 
+    /// SQLite reads the `ON` of an `ON CONFLICT` after a bare `FROM` as a join
+    /// constraint, so such a select gets a `WHERE`.
+    fn prepare_insert_select(
+        &self,
+        select: &SelectStatement,
+        on_conflict: bool,
+        sql: &mut impl SqlWriter,
+    ) -> Result<(), RenderError> {
+        if !on_conflict || (select.unions.is_empty() && !select.r#where.is_empty()) {
+            return statements::prepare_select_statement(self, select, sql);
+        }
+        let mut filtered = if select.unions.is_empty() {
+            select.clone()
+        } else {
+            let mut derived = SelectStatement::new();
+            derived
+                .column(Asterisk)
+                .from_subquery(select.clone(), "tideorm_insert_source");
+            derived
+        };
+        filtered.and_where(Expr::cust("TRUE"));
+        statements::prepare_select_statement(self, &filtered, sql)
+    }
+
     fn prepare_select_limit_offset(
         &self,
         select: &SelectStatement,

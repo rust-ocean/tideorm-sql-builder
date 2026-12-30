@@ -16,11 +16,13 @@ pub use postgres::*;
 pub use sqlite::*;
 
 mod bound_sql;
+mod date_bucket;
 mod dialect;
 mod json_path;
 mod query_builder;
 mod table_ref_builder;
 
+pub use self::date_bucket::{BucketInput, BucketZone, DateUnit};
 pub use self::dialect::{
     ArrayOperator, BoundPart, BoundPiece, BoundSql, JsonContainment, JsonExistence, MATCH_NOTHING,
     SqlDialect,

@@ -388,6 +388,17 @@ pub trait QueryBuilder:
         constants::lock_phrase(self, lock_type)
     }
 
+    /// Write the select an insert reads its rows from; `on_conflict` when a
+    /// conflict clause follows it.
+    fn prepare_insert_select(
+        &self,
+        select: &SelectStatement,
+        _on_conflict: bool,
+        sql: &mut impl SqlWriter,
+    ) -> Result<(), RenderError> {
+        statements::prepare_select_statement(self, select, sql)
+    }
+
     /// The keywords for insert default row.
     fn insert_default_keyword(&self) -> &str {
         constants::insert_default_keyword(self)

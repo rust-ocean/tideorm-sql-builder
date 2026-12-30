@@ -1,5 +1,6 @@
 use std::convert::TryFrom;
 use std::fmt;
+use std::str::FromStr;
 
 use crate::PgInterval;
 
@@ -44,6 +45,14 @@ impl TryFrom<&str> for PgInterval {
     type Error = String;
 
     fn try_from(field: &str) -> Result<Self, Self::Error> {
+        field.parse()
+    }
+}
+
+impl FromStr for PgInterval {
+    type Err = String;
+
+    fn from_str(field: &str) -> Result<Self, Self::Err> {
         match field.trim().to_uppercase().as_ref() {
             "YEAR" => Ok(PgInterval::Year),
             "MONTH" => Ok(PgInterval::Month),

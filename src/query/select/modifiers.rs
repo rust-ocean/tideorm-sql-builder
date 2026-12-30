@@ -301,6 +301,10 @@ impl SelectStatement {
 
     /// Union with another SelectStatement that must have the same selected fields.
     ///
+    /// In a chain that mixes operators, SQLite reads left to right and the
+    /// other backends read `INTERSECT` first; put a group in a subquery to
+    /// say which you mean.
+    ///
     /// # Examples
     ///
     /// ```

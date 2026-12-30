@@ -227,3 +227,34 @@ fn a_number_past_every_exponent_matches_no_stored_number() {
         ]
     );
 }
+
+/// `literal_match` folds case only where `LIKE` does; ignoring case always
+/// folds, and is otherwise the same test.
+#[test]
+fn ignoring_case_always_folds_both_sides() {
+    use crate::backend::dialect::SqlDialect;
+
+    let plain = SqliteQueryBuilder
+        .literal_match("\"name\"", "A", true, true)
+        .unwrap();
+    let folded = SqliteQueryBuilder
+        .literal_match_ignoring_case("\"name\"", "A", true, true)
+        .unwrap();
+    let (plain, folded) = (built(plain), built(folded));
+    let conditional =
+        |raw: &str| format!("CASE WHEN 'a' LIKE 'A' THEN lower({raw}) ELSE {raw} END");
+    assert_eq!(
+        folded.0,
+        plain
+            .0
+            .replace(&conditional("raw_hay"), "lower(raw_hay)")
+            .replace(&conditional("raw_needle"), "lower(raw_needle)")
+    );
+    assert!(folded.0.contains("CAST(lower(raw_hay) AS BLOB)"));
+    assert_eq!(folded.1, plain.1);
+    assert!(
+        SqliteQueryBuilder
+            .literal_match_ignoring_case("\"name\"", "a\0", true, true)
+            .is_err()
+    );
+}

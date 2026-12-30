@@ -591,3 +591,47 @@ fn select_37a() {
     );
     assert_eq!(values.0, vec![]);
 }
+
+#[test]
+fn a_chained_or_keeps_its_parentheses() {
+    let rendered = |second: Expr| {
+        Query::select()
+            .column("id")
+            .from("glyph")
+            .and_or_where(LogicalChainOper::And(Expr::col("tenant").eq(1)))
+            .and_or_where(LogicalChainOper::And(second))
+            .to_string(MysqlQueryBuilder)
+            .unwrap()
+    };
+    assert_eq!(
+        rendered(Expr::col("a").eq(1).or(Expr::col("flag"))),
+        "SELECT `id` FROM `glyph` WHERE `tenant` = 1 AND (`a` = 1 OR `flag`)"
+    );
+    assert_eq!(
+        rendered(Expr::cust("a = 1 OR flag")),
+        "SELECT `id` FROM `glyph` WHERE `tenant` = 1 AND (a = 1 OR flag)"
+    );
+    assert_eq!(
+        rendered(Expr::col("a").eq(1)),
+        "SELECT `id` FROM `glyph` WHERE `tenant` = 1 AND `a` = 1"
+    );
+}
+
+/// MySQL takes a row of a `VALUES` body only as `ROW(..)`.
+#[test]
+fn a_values_cte_writes_mysql_rows() {
+    let numbers = CommonTableExpression::new()
+        .table_name("c")
+        .column("n")
+        .values(vec![Values(vec![1.into()]), Values(vec![2.into()])])
+        .to_owned();
+    assert_eq!(
+        Query::select()
+            .column("n")
+            .from("c")
+            .with_cte(Query::with().cte(numbers).to_owned())
+            .to_string(MysqlQueryBuilder)
+            .unwrap(),
+        "WITH `c` (`n`) AS (VALUES ROW(1), ROW(2)) SELECT `n` FROM `c`"
+    );
+}

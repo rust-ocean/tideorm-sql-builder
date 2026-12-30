@@ -100,7 +100,12 @@ pub fn inject_parameters(
         match token {
             parameters::ParameterToken::Text(text) => output.push_str(text),
             parameters::ParameterToken::Parameter(index) => {
+                let start = output.len();
                 query_builder.write_value(&mut output, &params[index])?;
+                // `-` before a negative number would open a comment.
+                if output[..start].ends_with('-') && output[start..].starts_with('-') {
+                    output.insert(start, ' ');
+                }
             }
         }
     }

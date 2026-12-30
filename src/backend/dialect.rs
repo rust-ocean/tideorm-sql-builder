@@ -8,6 +8,7 @@
 
 use super::bound_sql::bound;
 pub use super::bound_sql::{BoundPart, BoundPiece, BoundSql};
+use super::date_bucket::{BucketInput, BucketZone, DateUnit};
 use crate::{Expr, ExprTrait, Quote, Value, error::RenderError};
 
 pub(crate) use super::json_path::{JsonPathStep, json_path_text, parse_json_path};
@@ -24,7 +25,7 @@ pub const MATCH_NOTHING: &str = "0 = 1";
 pub const LONG_LIST: usize = 1_000;
 
 /// The escape character of every `LIKE` pattern [`SqlDialect::literal_match`]
-/// writes.
+/// and [`SqlDialect::literal_match_ignoring_case`] write.
 ///
 /// Deliberately **not** a backslash: SQLite string literals do not process it
 /// (so `'\\'` is a two-character escape argument SQLite rejects), and MySQL's
@@ -211,6 +212,29 @@ pub trait SqlDialect: Send + Sync {
     /// matches stay apart.
     fn exact_key(&self, column: &str) -> String;
 
+    /// The first day, a `DATE`, of the `unit` the moment `value` falls in as
+    /// `zone` reads it; NULL for a NULL. A `value` that is a date falls in the
+    /// same bucket in every zone.
+    ///
+    /// The unit and the zone are written as constants, so the same bucket is
+    /// the same expression wherever a statement repeats it. A named zone is
+    /// refused where the backend has none.
+    fn date_bucket(
+        &self,
+        value: BoundSql,
+        input: BucketInput,
+        unit: DateUnit,
+        zone: &BucketZone,
+    ) -> Result<BoundSql, RenderError>;
+
+    /// The named zones [`date_bucket`](Self::date_bucket) wrote into `sql`
+    /// that this backend reads as NULL, rather than as an error, when it does
+    /// not know them, each with a query whose one column, `known`, is 1 when
+    /// it does.
+    fn zone_probes(&self, _sql: &str) -> Vec<(String, String)> {
+        Vec::new()
+    }
+
     /// A query's ` LIMIT n OFFSET ?`.
     ///
     /// The limit is written into the SQL, where SQLite 3.50+ would recompile a
@@ -242,23 +266,32 @@ pub trait SqlDialect: Send + Sync {
         leading: bool,
         trailing: bool,
     ) -> Result<BoundSql, RenderError> {
-        let mut pattern = String::with_capacity(literal.len() + 2);
-        if leading {
-            pattern.push('%');
-        }
-        for character in literal.chars() {
-            if matches!(character, LIKE_ESCAPE | '%' | '_') {
-                pattern.push(LIKE_ESCAPE);
-            }
-            pattern.push(character);
-        }
-        if trailing {
-            pattern.push('%');
-        }
-        Ok(bound!(
+        Ok(like_test(
             format!("{column} LIKE "),
-            Value::String(Some(pattern)),
-            format!(" ESCAPE '{LIKE_ESCAPE}'")
+            literal,
+            leading,
+            trailing,
+            "",
+        ))
+    }
+
+    /// [`literal_match`](Self::literal_match) with the case of letters
+    /// ignored. How far beyond ASCII that reaches is the database's: SQLite's
+    /// `lower()` folds ASCII letters only, and a server folds by the column's
+    /// character set and collation.
+    fn literal_match_ignoring_case(
+        &self,
+        column: &str,
+        literal: &str,
+        leading: bool,
+        trailing: bool,
+    ) -> Result<BoundSql, RenderError> {
+        Ok(like_test(
+            format!("LOWER({column}) LIKE LOWER("),
+            literal,
+            leading,
+            trailing,
+            ")",
         ))
     }
 
@@ -267,6 +300,35 @@ pub trait SqlDialect: Send + Sync {
     fn in_list(&self, column: Expr, values: Vec<Value>, negated: bool) -> Expr {
         in_list(column, values, negated)
     }
+}
+
+/// `head`, the bound `LIKE` pattern holding `literal` as it is, and `tail`
+/// before the `ESCAPE` clause.
+pub(crate) fn like_test(
+    head: String,
+    literal: &str,
+    leading: bool,
+    trailing: bool,
+    tail: &str,
+) -> BoundSql {
+    let mut pattern = String::with_capacity(literal.len() + 2);
+    if leading {
+        pattern.push('%');
+    }
+    for character in literal.chars() {
+        if matches!(character, LIKE_ESCAPE | '%' | '_') {
+            pattern.push(LIKE_ESCAPE);
+        }
+        pattern.push(character);
+    }
+    if trailing {
+        pattern.push('%');
+    }
+    bound!(
+        head,
+        Value::String(Some(pattern)),
+        format!("{tail} ESCAPE '{LIKE_ESCAPE}'")
+    )
 }
 
 /// `column IN values` (`NOT IN` when `negated`), a [`LONG_LIST`] of integers

@@ -3,6 +3,7 @@
 
 use super::{SqliteQueryBuilder, json};
 use crate::backend::bound_sql::bound;
+use crate::backend::date_bucket::{BucketInput, BucketZone, DateUnit};
 use crate::backend::dialect::{
     ArrayOperator, BoundSql, JsonContainment, JsonExistence, JsonPathStep, LONG_LIST, SqlDialect,
     all_elements, any_element, array_contained_by, builder_dialect, document, existence_steps,
@@ -179,6 +180,37 @@ impl SqlDialect for SqliteQueryBuilder {
         format!("CAST({column} AS BLOB)")
     }
 
+    /// `date()` reads the UTC text the driver writes, and applies the offset
+    /// of a text that carries another.
+    ///
+    /// shortcut: SQLite rounds a moment to the millisecond, so the last half
+    /// millisecond before midnight falls in the next day; cut the text's
+    /// fraction off if that ever matters.
+    fn date_bucket(
+        &self,
+        value: BoundSql,
+        input: BucketInput,
+        unit: DateUnit,
+        zone: &BucketZone,
+    ) -> Result<BoundSql, RenderError> {
+        let shift = match (input, zone) {
+            (BucketInput::Date, _) | (_, BucketZone::Offset(0)) => String::new(),
+            (_, BucketZone::Offset(minutes)) => format!(", '{minutes:+} minutes'"),
+            (_, BucketZone::Named(name)) => {
+                return Err(RenderError::Unsupported(format!(
+                    "SQLite has no time zone names, so it cannot bucket dates in '{name}': \
+                     give an offset such as '+03:00'"
+                )));
+            }
+        };
+        let start = match unit {
+            DateUnit::Day => "",
+            DateUnit::Month => ", 'start of month'",
+            DateUnit::Year => ", 'start of year'",
+        };
+        Ok(bound!("date(", value, shift, start, ")"))
+    }
+
     /// `LIKE` stops at a stored NUL. Blob slicing and search after ASCII case
     /// folding (where `LIKE` folds case) preserve the whole text, NULs
     /// included; `lower()` stops at a NUL in `literal`, which is refused.
@@ -189,27 +221,22 @@ impl SqlDialect for SqliteQueryBuilder {
         leading: bool,
         trailing: bool,
     ) -> Result<BoundSql, RenderError> {
-        if literal.contains('\0') {
-            return Err(RenderError::Unsupported(
-                "SQLite literal text filters cannot represent a NUL character".into(),
-            ));
-        }
-        let test = match (leading, trailing) {
-            (true, true) => "instr(hay, needle) > 0",
-            (false, true) => "substr(hay, 1, length(needle)) = needle",
-            (true, false) => "length(needle) = 0 OR substr(hay, -length(needle)) = needle",
-            (false, false) => "hay = needle",
-        };
-        Ok(bound!(
-            format!(
-                "(SELECT CASE WHEN hay IS NOT NULL THEN ({test}) END FROM \
-                 (SELECT CAST(CASE WHEN 'a' LIKE 'A' THEN lower(raw_hay) ELSE raw_hay END AS BLOB) AS hay, \
-                 CAST(CASE WHEN 'a' LIKE 'A' THEN lower(raw_needle) ELSE raw_needle END AS BLOB) AS needle \
-                 FROM (SELECT {column} AS raw_hay, "
-            ),
-            Value::String(Some(literal.to_owned())),
-            " AS raw_needle)))"
-        ))
+        text_match(column, literal, leading, trailing, |raw| {
+            format!("CASE WHEN 'a' LIKE 'A' THEN lower({raw}) ELSE {raw} END")
+        })
+    }
+
+    /// The same test with both sides folded, whatever `LIKE` does.
+    fn literal_match_ignoring_case(
+        &self,
+        column: &str,
+        literal: &str,
+        leading: bool,
+        trailing: bool,
+    ) -> Result<BoundSql, RenderError> {
+        text_match(column, literal, leading, trailing, |raw| {
+            format!("lower({raw})")
+        })
     }
 
     /// A long text list is read from one JSON array parameter. Other types
@@ -235,4 +262,36 @@ impl SqlDialect for SqliteQueryBuilder {
         }
         in_list(column, values, negated)
     }
+}
+
+/// The literal test of `column`, each side read through `fold`.
+fn text_match(
+    column: &str,
+    literal: &str,
+    leading: bool,
+    trailing: bool,
+    fold: impl Fn(&str) -> String,
+) -> Result<BoundSql, RenderError> {
+    if literal.contains('\0') {
+        return Err(RenderError::Unsupported(
+            "SQLite literal text filters cannot represent a NUL character".into(),
+        ));
+    }
+    let test = match (leading, trailing) {
+        (true, true) => "instr(hay, needle) > 0",
+        (false, true) => "substr(hay, 1, length(needle)) = needle",
+        (true, false) => "length(needle) = 0 OR substr(hay, -length(needle)) = needle",
+        (false, false) => "hay = needle",
+    };
+    let (hay, needle) = (fold("raw_hay"), fold("raw_needle"));
+    Ok(bound!(
+        format!(
+            "(SELECT CASE WHEN hay IS NOT NULL THEN ({test}) END FROM \
+             (SELECT CAST({hay} AS BLOB) AS hay, \
+             CAST({needle} AS BLOB) AS needle \
+             FROM (SELECT {column} AS raw_hay, "
+        ),
+        Value::String(Some(literal.to_owned())),
+        " AS raw_needle)))"
+    ))
 }

@@ -252,3 +252,26 @@ fn a_named_window_precedes_order_by_and_limit() {
         r#"SELECT MAX("v") OVER "w" FROM "t" WINDOW "w" AS (PARTITION BY "k") ORDER BY "v" ASC LIMIT 5"#
     );
 }
+
+/// A statement every server refuses is an error here, not SQL.
+#[test]
+fn an_update_of_no_column_does_not_render() {
+    let update = Query::update()
+        .table("t")
+        .and_where(Expr::col("id").eq(1))
+        .to_owned();
+    assert!(update.to_string(PostgresQueryBuilder).is_err());
+
+    let upsert = Query::insert()
+        .into_table("t")
+        .columns(["id"])
+        .values_panic([1.into()])
+        .on_conflict(
+            OnConflict::column("id")
+                .update_columns(Vec::<&str>::new())
+                .to_owned(),
+        )
+        .to_owned();
+    assert!(upsert.to_string(SqliteQueryBuilder).is_err());
+    assert!(upsert.to_string(MysqlQueryBuilder).is_err());
+}

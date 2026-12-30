@@ -104,6 +104,11 @@ pub(crate) fn prepare_on_conflict_action_common<B: QueryBuilder>(
             OnConflictAction::DoNothing(_) => {
                 sql.write_str(" DO NOTHING").unwrap();
             }
+            OnConflictAction::Update(update_strats) if update_strats.is_empty() => {
+                return Err(RenderError::Unsupported(
+                    "ON CONFLICT updates no column; use do_nothing()".into(),
+                ));
+            }
             OnConflictAction::Update(update_strats) => {
                 builder.prepare_on_conflict_do_update_keywords(sql)?;
                 let mut update_strats_iter = update_strats.iter();

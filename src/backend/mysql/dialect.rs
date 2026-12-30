@@ -10,6 +10,7 @@ use super::{
     json::{self, Kind},
 };
 use crate::backend::bound_sql::bound;
+use crate::backend::date_bucket::{BucketInput, BucketZone, DateUnit};
 use crate::backend::dialect::{
     ArrayOperator, BoundSql, JsonContainment, JsonExistence, JsonPathStep, SqlDialect, any_element,
     builder_dialect, document, existence_steps, json_path_text, json_text, negated,
@@ -71,7 +72,7 @@ macro_rules! mysql_family_dialect {
                 elements: Vec<Value>,
                 _null_allowed: bool,
             ) -> BoundSql {
-                array_predicate(column, operator, &elements)
+                array_predicate(column, operator, &elements, $mariadb)
             }
 
             fn array_append(&self, column: &str, element: Value) -> BoundSql {
@@ -123,12 +124,81 @@ macro_rules! mysql_family_dialect {
             fn exact_key(&self, column: &str) -> String {
                 format!("CAST({column} AS BINARY)")
             }
+
+            fn date_bucket(
+                &self,
+                value: BoundSql,
+                input: BucketInput,
+                unit: DateUnit,
+                zone: &BucketZone,
+            ) -> Result<BoundSql, RenderError> {
+                let local = match (input, zone) {
+                    (BucketInput::Date, _) | (_, BucketZone::Offset(0)) => value,
+                    (_, BucketZone::Offset(minutes)) => {
+                        bound!("(", value, format!(" + INTERVAL {minutes} MINUTE)"))
+                    }
+                    (_, BucketZone::Named(name)) => {
+                        let name = self.string_literal(name);
+                        bound!("CONVERT_TZ(", value, format!("{FROM_UTC}{name})"))
+                    }
+                };
+                Ok(date_bucket(local, unit))
+            }
+
+            fn zone_probes(&self, sql: &str) -> Vec<(String, String)> {
+                zone_probes(sql)
+            }
         }
     };
 }
 
 mysql_family_dialect!(MysqlQueryBuilder, false);
 mysql_family_dialect!(MariaDbDialect, true);
+
+/// What stands between the moment and the zone's name in a `CONVERT_TZ`
+/// [`SqlDialect::date_bucket`] writes; the driver sets each session to UTC,
+/// so a `TIMESTAMP` reads as UTC like a `DATETIME`.
+const FROM_UTC: &str = ", '+00:00', ";
+
+fn date_bucket(local: BoundSql, unit: DateUnit) -> BoundSql {
+    let format = match unit {
+        DateUnit::Day => "%Y-%m-%d",
+        DateUnit::Month => "%Y-%m-01",
+        DateUnit::Year => "%Y-01-01",
+    };
+    bound!(
+        "CAST(DATE_FORMAT(",
+        local,
+        format!(", '{format}') AS DATE)")
+    )
+}
+
+/// `CONVERT_TZ` is NULL for a name the server's time zone tables do not hold,
+/// all of them when the tables were never loaded. The probe reads a table, as
+/// Vitess can answer a `SELECT` without one in its proxy, by zones of its own.
+fn zone_probes(sql: &str) -> Vec<(String, String)> {
+    let mut probes: Vec<(String, String)> = Vec::new();
+    for tail in sql.split(FROM_UTC).skip(1) {
+        let Some((name, _)) = tail
+            .strip_prefix('\'')
+            .and_then(|tail| tail.split_once('\''))
+        else {
+            continue;
+        };
+        if matches!(BucketZone::parse(name), Some(BucketZone::Named(_)))
+            && !probes.iter().any(|(probed, _)| probed == name)
+        {
+            probes.push((
+                name.to_string(),
+                format!(
+                    "SELECT CONVERT_TZ('2000-01-01 00:00:00'{FROM_UTC}'{name}') IS NOT NULL AS known \
+                     FROM information_schema.schemata LIMIT 1"
+                ),
+            ));
+        }
+    }
+    probes
+}
 
 /// MySQL compares its JSON type with `=`; a text parameter is cast to it.
 /// MariaDB's `JSON_EQUALS` reads a NULL column as the `null` document, so it
@@ -185,31 +255,89 @@ fn json_exists(
     Ok(negated(sql, negate))
 }
 
-/// A JSON array column is contained in or contains the list as a JSON
-/// document, with the guards that make `JSON_CONTAINS` read as PostgreSQL
-/// does: a column holding an object is contained by no list. An overlap is a
-/// containment of any one value.
-fn array_predicate(column: &str, operator: ArrayOperator, elements: &[Value]) -> BoundSql {
+/// A JSON array column against a list, each element equal to a listed value as
+/// `json_equals` compares them. `JSON_CONTAINS` also takes a value for a part of
+/// an element (`{"a": 1}` of `{"a": 1, "b": 2}`, `1` of `[1, 2]`), so it is
+/// used only where that cannot happen, or, on MariaDB, for a scalar.
+fn array_predicate(
+    column: &str,
+    operator: ArrayOperator,
+    elements: &[Value],
+    mariadb: bool,
+) -> BoundSql {
     let documents: Vec<serde_json::Value> = elements.iter().map(document).collect();
+    let holds = |document: &serde_json::Value| array_holds(column, document, mariadb);
     let bound = match operator {
+        ArrayOperator::Contains if !documents.is_empty() => {
+            BoundSql::join(documents.iter().map(holds), " AND ")
+        }
         ArrayOperator::Contains => json::contains(column, &serde_json::Value::Array(documents)),
-        ArrayOperator::ContainedBy => {
+        ArrayOperator::Overlaps => any_element(documents.iter().map(holds).collect()),
+        // An element is contained in a scalar only when it equals it.
+        ArrayOperator::ContainedBy if !documents.iter().any(is_container) => {
             json::contained_by(column, &serde_json::Value::Array(documents))
         }
-        ArrayOperator::Overlaps => any_element(
-            documents
+        ArrayOperator::ContainedBy => {
+            let listed = documents
                 .iter()
-                .map(|document| {
-                    bound!(
-                        format!("JSON_CONTAINS({column}, "),
-                        json_text(document),
-                        ")"
-                    )
-                })
-                .collect(),
-        ),
+                .map(|document| element_equals(document, mariadb));
+            bound!(
+                "NOT ",
+                element_exists(
+                    column,
+                    bound!("NOT COALESCE(", BoundSql::join(listed, " OR "), ", FALSE)"),
+                )
+            )
+        }
     };
     bound!(format!("(JSON_TYPE({column}) = 'ARRAY' AND ("), bound, "))")
+}
+
+/// An element of the JSON array `column` equals `document`. MariaDB has no
+/// `MEMBER OF`, and its `JSON_TABLE` only since 10.6.
+fn array_holds(column: &str, document: &serde_json::Value, mariadb: bool) -> BoundSql {
+    if !mariadb {
+        return bound!(
+            "CAST(",
+            json_text(document),
+            format!(" AS JSON) MEMBER OF({column})")
+        );
+    }
+    if is_container(document) {
+        return element_exists(column, element_equals(document, mariadb));
+    }
+    bound!(
+        format!("JSON_CONTAINS({column}, "),
+        json_text(document),
+        ")"
+    )
+}
+
+/// An element of the JSON array `column` passes `test`, which reads it as
+/// `tideorm_element.v`.
+fn element_exists(column: &str, test: BoundSql) -> BoundSql {
+    bound!(
+        format!(
+            "EXISTS (SELECT 1 FROM JSON_TABLE({column}, '$[*]' COLUMNS (v JSON PATH '$')) \
+             AS tideorm_element WHERE "
+        ),
+        test,
+        ")"
+    )
+}
+
+/// `tideorm_element.v`, an element `JSON_TABLE` read, equals `document`; it
+/// may read a JSON null as SQL NULL.
+fn element_equals(document: &serde_json::Value, mariadb: bool) -> BoundSql {
+    let equal = json_equals("tideorm_element.v", document, false, mariadb);
+    if document.is_null() {
+        return bound!("(tideorm_element.v IS NULL OR ", equal, ")");
+    }
+    equal
+}
+
+fn is_container(document: &serde_json::Value) -> bool {
+    document.is_object() || document.is_array()
 }
 
 /// The element is bound as its JSON text and read back as JSON, so an object

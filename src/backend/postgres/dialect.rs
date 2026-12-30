@@ -6,10 +6,11 @@
 
 use super::PostgresQueryBuilder;
 use crate::backend::bound_sql::bound;
+use crate::backend::date_bucket::{BucketInput, BucketZone, DateUnit};
 use crate::backend::dialect::{
     ArrayOperator, BoundSql, JsonContainment, JsonExistence, JsonPathStep, LONG_LIST, SqlDialect,
     all_elements, any_element, array_contained_by, builder_dialect, in_list, json_path_text,
-    json_text, negated, parse_json_path, unknown_when_null,
+    json_text, like_test, negated, parse_json_path, unknown_when_null,
 };
 use crate::extension::postgres::PgFunc;
 use crate::{ArrayType, Expr, ExprTrait, Value, error::RenderError};
@@ -21,12 +22,73 @@ const ARRAY_ELEMENT: &str = "tideorm_array_element";
 impl SqlDialect for PostgresQueryBuilder {
     builder_dialect!(PostgresQueryBuilder);
 
+    /// `ILIKE` on the bare column, so a trigram index still serves it.
+    fn literal_match_ignoring_case(
+        &self,
+        column: &str,
+        literal: &str,
+        leading: bool,
+        trailing: bool,
+    ) -> Result<BoundSql, RenderError> {
+        Ok(like_test(
+            format!("{column} ILIKE "),
+            literal,
+            leading,
+            trailing,
+            "",
+        ))
+    }
+
     fn native_arrays(&self) -> bool {
         true
     }
 
     fn exact_key(&self, column: &str) -> String {
         format!("CAST({column} AS TEXT) COLLATE \"C\"")
+    }
+
+    /// The moment as a timestamp on the zone's clock, truncated. An offset is
+    /// added to the UTC clock: `AT TIME ZONE '+03:00'` would read it with its
+    /// sign reversed, and CockroachDB takes no `INTERVAL` there.
+    fn date_bucket(
+        &self,
+        value: BoundSql,
+        input: BucketInput,
+        unit: DateUnit,
+        zone: &BucketZone,
+    ) -> Result<BoundSql, RenderError> {
+        let local = match (input, zone) {
+            // `date_trunc` would read a DATE in the session's zone.
+            (BucketInput::Date, _) => bound!("CAST(", value, " AS TIMESTAMP)"),
+            (_, BucketZone::Offset(minutes)) => {
+                let utc = match input {
+                    BucketInput::Zoned => bound!("(", value, " AT TIME ZONE 'UTC')"),
+                    _ => value,
+                };
+                match minutes {
+                    0 => utc,
+                    _ => bound!("(", utc, format!(" + INTERVAL '{minutes} minutes')")),
+                }
+            }
+            (_, BucketZone::Named(name)) => {
+                let instant = match input {
+                    BucketInput::Zoned => value,
+                    _ => bound!("(", value, " AT TIME ZONE 'UTC')"),
+                };
+                let name = self.string_literal(name);
+                bound!("(", instant, format!(" AT TIME ZONE {name})"))
+            }
+        };
+        let unit = match unit {
+            DateUnit::Day => "day",
+            DateUnit::Month => "month",
+            DateUnit::Year => "year",
+        };
+        Ok(bound!(
+            format!("CAST(date_trunc('{unit}', "),
+            local,
+            ") AS DATE)"
+        ))
     }
 
     /// A long list of one type is one array parameter, so any length fits in

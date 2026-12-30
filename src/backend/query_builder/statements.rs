@@ -75,7 +75,11 @@ pub(crate) fn prepare_insert_statement<B: QueryBuilder>(
                     );
                 }
                 InsertValueSource::Select(select_query) => {
-                    prepare_select_statement(builder, select_query.deref(), sql)?;
+                    builder.prepare_insert_select(
+                        select_query.deref(),
+                        insert.on_conflict.is_some(),
+                        sql,
+                    )?;
                 }
             }
         }
@@ -212,6 +216,10 @@ pub(crate) fn prepare_update_statement<B: QueryBuilder>(
     update: &UpdateStatement,
     sql: &mut impl SqlWriter,
 ) -> Result<(), RenderError> {
+    if update.values.is_empty() {
+        return Err(RenderError::Unsupported("UPDATE sets no column".into()));
+    }
+
     if let Some(with) = &update.with {
         functions::prepare_with_clause(builder, with, sql)?;
     }
