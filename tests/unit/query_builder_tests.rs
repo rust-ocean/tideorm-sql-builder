@@ -1,4 +1,4 @@
-use chrono::{DateTime, FixedOffset, NaiveDate, NaiveDateTime, NaiveTime, Utc};
+use jiff::{civil, tz::Offset};
 
 /// [Postgresql reference](https://www.postgresql.org/docs/current/datatype-datetime.html#DATATYPE-DATETIME-INPUT-TIMES)
 ///
@@ -10,9 +10,7 @@ use chrono::{DateTime, FixedOffset, NaiveDate, NaiveDateTime, NaiveTime, Utc};
 fn format_time_constant() {
     use crate::{MysqlQueryBuilder, PostgresQueryBuilder, SqliteQueryBuilder};
 
-    let time = NaiveTime::from_hms_micro_opt(1, 2, 3, 123456)
-        .unwrap()
-        .into();
+    let time = civil::time(1, 2, 3, 123_456_000).into();
 
     let mut string = String::new();
     macro_rules! compare {
@@ -36,26 +34,20 @@ fn format_time_constant() {
 
     compare!(time, "'01:02:03.123456'");
 
-    let d = NaiveDate::from_ymd_opt(2015, 6, 3).unwrap();
-    let t = NaiveTime::from_hms_micro_opt(12, 34, 56, 123456).unwrap();
-
-    let dt = NaiveDateTime::new(d, t);
+    let dt = civil::date(2015, 6, 3).at(12, 34, 56, 123_456_000);
 
     let date_time = dt.into();
 
     compare!(date_time, "'2015-06-03 12:34:56.123456'");
 
-    let date_time_utc = DateTime::<Utc>::from_naive_utc_and_offset(dt, Utc).into();
+    let timestamp = Offset::UTC.to_timestamp(dt).unwrap().into();
 
-    compare!(date_time_utc, "'2015-06-03 12:34:56.123456 +00:00'");
+    compare!(timestamp, "'2015-06-03 12:34:56.123456 +00:00'");
 
-    let date_time_tz = DateTime::<FixedOffset>::from_naive_utc_and_offset(
-        dt,
-        FixedOffset::east_opt(8 * 3600).unwrap(),
-    )
-    .into();
+    // the digits past a microsecond are cut, never rounded up
+    let time = civil::time(23, 59, 59, 999_999_999).into();
 
-    compare!(date_time_tz, "'2015-06-03 20:34:56.123456 +08:00'");
+    compare!(time, "'23:59:59.999999'");
 }
 
 #[test]

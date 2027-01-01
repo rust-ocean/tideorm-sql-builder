@@ -1,9 +1,7 @@
 //! Marker traits sorting value types into classes: numbers, dates, times and timestamps.
 //! Each class has a `...Nullable` companion that also takes `Option` of a member.
 
-use super::prelude::{
-    DateTime, Decimal, FixedOffset, Local, NaiveDate, NaiveDateTime, NaiveTime, Utc,
-};
+use super::prelude::{Date, DateTime, Decimal, Time, Timestamp};
 
 /// Declares a class, its nullable companion (implemented for every member and for
 /// `Option` of every member) and the members.
@@ -32,16 +30,15 @@ value_class!(
 
 value_class!(
     /// Calendar dates.
-    DateLikeValue, DateLikeValueNullable: NaiveDate,
+    DateLikeValue, DateLikeValueNullable: Date,
 );
 
 value_class!(
     /// Times of day.
-    TimeLikeValue, TimeLikeValueNullable: NaiveTime,
+    TimeLikeValue, TimeLikeValueNullable: Time,
 );
 
 value_class!(
-    /// Dates with a time of day, with or without an offset from UTC.
-    DateTimeLikeValue, DateTimeLikeValueNullable:
-    NaiveDateTime, DateTime<Utc>, DateTime<Local>, DateTime<FixedOffset>,
+    /// Dates with a time of day, and moments.
+    DateTimeLikeValue, DateTimeLikeValueNullable: DateTime, Timestamp,
 );

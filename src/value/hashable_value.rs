@@ -25,17 +25,13 @@ impl PartialEq for Value {
 
             (Self::Json(l), Self::Json(r)) => cmp_json(l, r),
 
-            (Self::ChronoDate(l), Self::ChronoDate(r)) => l == r,
+            (Self::Date(l), Self::Date(r)) => l == r,
 
-            (Self::ChronoTime(l), Self::ChronoTime(r)) => l == r,
+            (Self::Time(l), Self::Time(r)) => l == r,
 
-            (Self::ChronoDateTime(l), Self::ChronoDateTime(r)) => l == r,
+            (Self::DateTime(l), Self::DateTime(r)) => l == r,
 
-            (Self::ChronoDateTimeUtc(l), Self::ChronoDateTimeUtc(r)) => l == r,
-
-            (Self::ChronoDateTimeLocal(l), Self::ChronoDateTimeLocal(r)) => l == r,
-
-            (Self::ChronoDateTimeWithTimeZone(l), Self::ChronoDateTimeWithTimeZone(r)) => l == r,
+            (Self::Timestamp(l), Self::Timestamp(r)) => l == r,
 
             (Self::Uuid(l), Self::Uuid(r)) => l == r,
 
@@ -73,17 +69,13 @@ impl Hash for Value {
 
             Value::Json(value) => hash_json(value, state),
 
-            Value::ChronoDate(naive_date) => naive_date.hash(state),
+            Value::Date(date) => date.hash(state),
 
-            Value::ChronoTime(naive_time) => naive_time.hash(state),
+            Value::Time(time) => time.hash(state),
 
-            Value::ChronoDateTime(naive_date_time) => naive_date_time.hash(state),
+            Value::DateTime(date_time) => date_time.hash(state),
 
-            Value::ChronoDateTimeUtc(date_time) => date_time.hash(state),
-
-            Value::ChronoDateTimeLocal(date_time) => date_time.hash(state),
-
-            Value::ChronoDateTimeWithTimeZone(date_time) => date_time.hash(state),
+            Value::Timestamp(timestamp) => timestamp.hash(state),
 
             Value::Uuid(uuid) => uuid.hash(state),
 

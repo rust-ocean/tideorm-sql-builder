@@ -139,12 +139,10 @@ pub(crate) fn write_value_common<B: QueryBuilder>(
         | Value::Bytes(None)
         | Value::Enum(OptionEnum::None(_))
         | Value::Json(None)
-        | Value::ChronoDate(None)
-        | Value::ChronoTime(None)
-        | Value::ChronoDateTime(None)
-        | Value::ChronoDateTimeUtc(None)
-        | Value::ChronoDateTimeLocal(None)
-        | Value::ChronoDateTimeWithTimeZone(None)
+        | Value::Date(None)
+        | Value::Time(None)
+        | Value::DateTime(None)
+        | Value::Timestamp(None)
         | Value::Decimal(None)
         | Value::Uuid(None)
         | Value::Array(_, None) => buf.write_str("NULL").unwrap(),
@@ -183,39 +181,27 @@ pub(crate) fn write_value_common<B: QueryBuilder>(
 
         Value::Json(Some(v)) => builder.write_string_quoted(&v.to_string(), buf),
 
-        Value::ChronoDate(Some(v)) => {
+        Value::Date(Some(v)) => {
             buf.write_str("'").unwrap();
-            write!(buf, "{}", v.format("%Y-%m-%d")).unwrap();
-            buf.write_str("'").unwrap();
-        }
-
-        Value::ChronoTime(Some(v)) => {
-            buf.write_str("'").unwrap();
-            write!(buf, "{}", v.format("%H:%M:%S%.6f")).unwrap();
+            write!(buf, "{}", v.strftime("%Y-%m-%d")).unwrap();
             buf.write_str("'").unwrap();
         }
 
-        Value::ChronoDateTime(Some(v)) => {
+        Value::Time(Some(v)) => {
             buf.write_str("'").unwrap();
-            write!(buf, "{}", v.format("%Y-%m-%d %H:%M:%S%.6f")).unwrap();
-            buf.write_str("'").unwrap();
-        }
-
-        Value::ChronoDateTimeUtc(Some(v)) => {
-            buf.write_str("'").unwrap();
-            write!(buf, "{}", v.format("%Y-%m-%d %H:%M:%S%.6f %:z")).unwrap();
+            write!(buf, "{}", v.strftime("%H:%M:%S%.6f")).unwrap();
             buf.write_str("'").unwrap();
         }
 
-        Value::ChronoDateTimeLocal(Some(v)) => {
+        Value::DateTime(Some(v)) => {
             buf.write_str("'").unwrap();
-            write!(buf, "{}", v.format("%Y-%m-%d %H:%M:%S%.6f %:z")).unwrap();
+            write!(buf, "{}", v.strftime("%Y-%m-%d %H:%M:%S%.6f")).unwrap();
             buf.write_str("'").unwrap();
         }
 
-        Value::ChronoDateTimeWithTimeZone(Some(v)) => {
+        Value::Timestamp(Some(v)) => {
             buf.write_str("'").unwrap();
-            write!(buf, "{}", v.format("%Y-%m-%d %H:%M:%S%.6f %:z")).unwrap();
+            write!(buf, "{}", v.strftime("%Y-%m-%d %H:%M:%S%.6f %:z")).unwrap();
             buf.write_str("'").unwrap();
         }
 

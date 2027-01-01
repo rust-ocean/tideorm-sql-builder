@@ -45,9 +45,10 @@ fn value_types_declare_the_kind_of_their_column_type() {
     agrees::<rust_decimal::Decimal>();
     agrees::<uuid::Uuid>();
     agrees::<uuid::fmt::Hyphenated>();
-    agrees::<chrono::NaiveDate>();
-    agrees::<chrono::NaiveDateTime>();
-    agrees::<chrono::DateTime<chrono::Utc>>();
+    agrees::<jiff::civil::Date>();
+    agrees::<jiff::civil::Time>();
+    agrees::<jiff::civil::DateTime>();
+    agrees::<jiff::Timestamp>();
     agrees::<Vec<i32>>();
     assert_eq!(i64::COLUMN_KIND, ColumnKind::BigInteger);
     assert_eq!(<Option<serde_json::Value>>::COLUMN_KIND, ColumnKind::Json);

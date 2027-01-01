@@ -85,11 +85,7 @@ fn insert_4() {
         Query::insert()
             .into_table("glyph")
             .columns(["image"])
-            .values_panic([chrono::NaiveDate::from_ymd_opt(1970, 1, 1)
-                .unwrap()
-                .and_hms_opt(0, 0, 0)
-                .unwrap()
-                .into()])
+            .values_panic([jiff::civil::date(1970, 1, 1).at(0, 0, 0, 0).into()])
             .to_string(PostgresQueryBuilder)
             .unwrap(),
         "INSERT INTO \"glyph\" (\"image\") VALUES ('1970-01-01 00:00:00.000000')"

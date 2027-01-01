@@ -35,12 +35,10 @@ pub fn value_to_json_value(value: &Value) -> Result<Json, ValueTypeErr> {
         | Value::Bytes(None)
         | Value::Json(None)
         | Value::Enum(OptionEnum::None(_))
-        | Value::ChronoDate(None)
-        | Value::ChronoTime(None)
-        | Value::ChronoDateTime(None)
-        | Value::ChronoDateTimeWithTimeZone(None)
-        | Value::ChronoDateTimeUtc(None)
-        | Value::ChronoDateTimeLocal(None)
+        | Value::Date(None)
+        | Value::Time(None)
+        | Value::DateTime(None)
+        | Value::Timestamp(None)
         | Value::Decimal(None)
         | Value::Uuid(None)
         | Value::Array(_, None) => Json::Null,
@@ -64,12 +62,10 @@ pub fn value_to_json_value(value: &Value) -> Result<Json, ValueTypeErr> {
         // As serde writes them, so a document holding the value reads back as
         // its Rust type: a date as `"2026-11-24"`, a decimal as its exact text,
         // bytes as an array of numbers.
-        Value::ChronoDate(Some(v)) => serialized(v)?,
-        Value::ChronoTime(Some(v)) => serialized(v)?,
-        Value::ChronoDateTime(Some(v)) => serialized(v)?,
-        Value::ChronoDateTimeWithTimeZone(Some(v)) => serialized(v)?,
-        Value::ChronoDateTimeUtc(Some(v)) => serialized(v)?,
-        Value::ChronoDateTimeLocal(Some(v)) => serialized(v)?,
+        Value::Date(Some(v)) => serialized(v)?,
+        Value::Time(Some(v)) => serialized(v)?,
+        Value::DateTime(Some(v)) => serialized(v)?,
+        Value::Timestamp(Some(v)) => serialized(v)?,
         Value::Decimal(Some(v)) => serialized(v)?,
         Value::Bytes(Some(v)) => serialized(v)?,
 

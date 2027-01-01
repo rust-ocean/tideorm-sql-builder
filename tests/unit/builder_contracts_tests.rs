@@ -194,12 +194,12 @@ fn malformed_tuple_and_json_conversions_return_errors() {
 fn json_values_are_what_serde_writes() {
     use std::str::FromStr;
 
-    let date = chrono::NaiveDate::from_ymd_opt(2026, 11, 24).unwrap();
+    let date = jiff::civil::date(2026, 11, 24);
     let decimal = rust_decimal::Decimal::from_str("0.10000000000000000001").unwrap();
     let cases = [
         (Value::from(date), serde_json::json!("2026-11-24")),
         (
-            Value::from(date.and_hms_opt(8, 30, 0).unwrap()),
+            Value::from(date.at(8, 30, 0, 0)),
             serde_json::json!("2026-11-24T08:30:00"),
         ),
         (

@@ -21,13 +21,13 @@ impl NotU8 for Vec<u8> {}
 
 impl NotU8 for Json {}
 
-impl NotU8 for NaiveDate {}
+impl NotU8 for Date {}
 
-impl NotU8 for NaiveTime {}
+impl NotU8 for Time {}
 
-impl NotU8 for NaiveDateTime {}
+impl NotU8 for DateTime {}
 
-impl<Tz> NotU8 for DateTime<Tz> where Tz: chrono::TimeZone {}
+impl NotU8 for Timestamp {}
 
 impl NotU8 for Decimal {}
 

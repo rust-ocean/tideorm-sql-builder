@@ -242,81 +242,35 @@ fn test_json_value() {
 }
 
 #[test]
-
-fn test_chrono_value() {
-    let timestamp = NaiveDate::from_ymd_opt(2020, 1, 1)
-        .unwrap()
-        .and_hms_opt(2, 2, 2)
-        .unwrap();
-    let value: Value = timestamp.into();
-    let out: NaiveDateTime = value.unwrap();
-    assert_eq!(out, timestamp);
+fn dates_and_times_come_back_as_themselves() {
+    fn round_trip<T: ValueType + Nullable + Into<Value> + Copy + PartialEq + std::fmt::Debug>(
+        value: T,
+    ) {
+        let bound: Value = value.into();
+        assert_eq!(bound.array_type(), T::array_type());
+        assert_eq!(bound.unwrap::<T>(), value);
+        assert!(<T as ValueType>::try_from(T::null()).is_err());
+    }
+    let at = jiff::civil::date(2022, 1, 2).at(3, 4, 5, 6);
+    round_trip(at);
+    round_trip(at.date());
+    round_trip(at.time());
+    round_trip(jiff::tz::Offset::UTC.to_timestamp(at).unwrap());
 }
 
 #[test]
-
-fn test_chrono_utc_value() {
-    let timestamp = DateTime::<Utc>::from_naive_utc_and_offset(
-        NaiveDate::from_ymd_opt(2022, 1, 2)
-            .unwrap()
-            .and_hms_opt(3, 4, 5)
-            .unwrap(),
-        Utc,
-    );
-    let value: Value = timestamp.into();
-    let out: DateTime<Utc> = value.unwrap();
-    assert_eq!(out, timestamp);
-}
-
-#[test]
-
-fn test_chrono_local_value() {
-    let timestamp_utc = DateTime::<Utc>::from_naive_utc_and_offset(
-        NaiveDate::from_ymd_opt(2022, 1, 2)
-            .unwrap()
-            .and_hms_opt(3, 4, 5)
-            .unwrap(),
-        Utc,
-    );
-    let timestamp_local: DateTime<Local> = timestamp_utc.into();
-    let value: Value = timestamp_local.into();
-    let out: DateTime<Local> = value.unwrap();
-    assert_eq!(out, timestamp_local);
-}
-
-#[test]
-
-fn test_chrono_timezone_value() {
-    let timestamp = DateTime::parse_from_rfc3339("2020-01-01T02:02:02+08:00").unwrap();
-    let value: Value = timestamp.into();
-    let out: DateTime<FixedOffset> = value.unwrap();
-    assert_eq!(out, timestamp);
-}
-
-#[test]
-
-fn test_chrono_query() {
+fn a_timestamp_is_written_in_utc() {
     use crate::*;
 
-    let string = "2020-01-01T02:02:02+08:00";
-    let timestamp = DateTime::parse_from_rfc3339(string).unwrap();
+    let timestamp: Timestamp = "2020-01-01T02:02:02+08:00".parse().unwrap();
 
     let query = Query::select().expr(timestamp).to_owned();
 
-    let formatted = "2020-01-01 02:02:02.000000 +08:00";
+    let expected = "SELECT '2019-12-31 18:02:02.000000 +00:00'";
 
-    assert_eq!(
-        query.to_string(MysqlQueryBuilder).unwrap(),
-        format!("SELECT '{formatted}'")
-    );
-    assert_eq!(
-        query.to_string(PostgresQueryBuilder).unwrap(),
-        format!("SELECT '{formatted}'")
-    );
-    assert_eq!(
-        query.to_string(SqliteQueryBuilder).unwrap(),
-        format!("SELECT '{formatted}'")
-    );
+    assert_eq!(query.to_string(MysqlQueryBuilder).unwrap(), expected);
+    assert_eq!(query.to_string(PostgresQueryBuilder).unwrap(), expected);
+    assert_eq!(query.to_string(SqliteQueryBuilder).unwrap(), expected);
 }
 
 #[test]

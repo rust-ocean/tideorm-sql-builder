@@ -13,8 +13,9 @@ mod tests;
 pub mod prelude {
     pub use serde_json::{self, Value as Json};
 
-    pub use chrono::{
-        self, DateTime, FixedOffset, Local, NaiveDate, NaiveDateTime, NaiveTime, Utc,
+    pub use jiff::{
+        self, Timestamp,
+        civil::{Date, DateTime, Time},
     };
 
     pub use rust_decimal::{self, Decimal};
@@ -43,7 +44,7 @@ mod with_json;
 
 pub use with_json::value_to_json_value;
 
-mod with_chrono;
+mod with_jiff;
 
 mod with_rust_decimal;
 
@@ -72,17 +73,13 @@ pub enum ArrayType {
 
     Json,
 
-    ChronoDate,
+    Date,
 
-    ChronoTime,
+    Time,
 
-    ChronoDateTime,
+    DateTime,
 
-    ChronoDateTimeUtc,
-
-    ChronoDateTimeLocal,
-
-    ChronoDateTimeWithTimeZone,
+    Timestamp,
 
     Uuid,
 
@@ -155,17 +152,13 @@ pub enum Value {
 
     Json(Option<Box<Json>>),
 
-    ChronoDate(Option<NaiveDate>),
+    Date(Option<Date>),
 
-    ChronoTime(Option<NaiveTime>),
+    Time(Option<Time>),
 
-    ChronoDateTime(Option<NaiveDateTime>),
+    DateTime(Option<DateTime>),
 
-    ChronoDateTimeUtc(Option<DateTime<Utc>>),
-
-    ChronoDateTimeLocal(Option<DateTime<Local>>),
-
-    ChronoDateTimeWithTimeZone(Option<DateTime<FixedOffset>>),
+    Timestamp(Option<Timestamp>),
 
     Uuid(Option<Uuid>),
 
@@ -245,17 +238,13 @@ impl Value {
 
             Self::Json(_) => Self::Json(None),
 
-            Self::ChronoDate(_) => Self::ChronoDate(None),
+            Self::Date(_) => Self::Date(None),
 
-            Self::ChronoTime(_) => Self::ChronoTime(None),
+            Self::Time(_) => Self::Time(None),
 
-            Self::ChronoDateTime(_) => Self::ChronoDateTime(None),
+            Self::DateTime(_) => Self::DateTime(None),
 
-            Self::ChronoDateTimeUtc(_) => Self::ChronoDateTimeUtc(None),
-
-            Self::ChronoDateTimeLocal(_) => Self::ChronoDateTimeLocal(None),
-
-            Self::ChronoDateTimeWithTimeZone(_) => Self::ChronoDateTimeWithTimeZone(None),
+            Self::Timestamp(_) => Self::Timestamp(None),
 
             Self::Uuid(_) => Self::Uuid(None),
 
@@ -292,17 +281,13 @@ impl Value {
 
             Self::Json(v) => v.is_some(),
 
-            Self::ChronoDate(v) => v.is_some(),
+            Self::Date(v) => v.is_some(),
 
-            Self::ChronoTime(v) => v.is_some(),
+            Self::Time(v) => v.is_some(),
 
-            Self::ChronoDateTime(v) => v.is_some(),
+            Self::DateTime(v) => v.is_some(),
 
-            Self::ChronoDateTimeUtc(v) => v.is_some(),
-
-            Self::ChronoDateTimeLocal(v) => v.is_some(),
-
-            Self::ChronoDateTimeWithTimeZone(v) => v.is_some(),
+            Self::Timestamp(v) => v.is_some(),
 
             Self::Uuid(v) => v.is_some(),
 
@@ -349,19 +334,13 @@ impl Value {
 
             Self::Json(_) => Self::Json(Some(Default::default())),
 
-            Self::ChronoDate(_) => Self::ChronoDate(Some(Default::default())),
+            Self::Date(_) => Self::Date(Some(Default::default())),
 
-            Self::ChronoTime(_) => Self::ChronoTime(Some(Default::default())),
+            Self::Time(_) => Self::Time(Some(Default::default())),
 
-            Self::ChronoDateTime(_) => Self::ChronoDateTime(Some(Default::default())),
+            Self::DateTime(_) => Self::DateTime(Some(Default::default())),
 
-            Self::ChronoDateTimeUtc(_) => Self::ChronoDateTimeUtc(Some(Default::default())),
-
-            Self::ChronoDateTimeLocal(_) => Self::ChronoDateTimeLocal(Some(Default::default())),
-
-            Self::ChronoDateTimeWithTimeZone(_) => {
-                Self::ChronoDateTimeWithTimeZone(Some(Default::default()))
-            }
+            Self::Timestamp(_) => Self::Timestamp(Some(Default::default())),
 
             Self::Uuid(_) => Self::Uuid(Some(Default::default())),
 
@@ -405,17 +384,13 @@ impl Value {
 
             Self::Json(v) => array_type_of_ref(v.as_ref().map(|v| v.deref())),
 
-            Self::ChronoDate(v) => array_type_of(v),
+            Self::Date(v) => array_type_of(v),
 
-            Self::ChronoTime(v) => array_type_of(v),
+            Self::Time(v) => array_type_of(v),
 
-            Self::ChronoDateTime(v) => array_type_of(v),
+            Self::DateTime(v) => array_type_of(v),
 
-            Self::ChronoDateTimeUtc(v) => array_type_of(v),
-
-            Self::ChronoDateTimeLocal(v) => array_type_of(v),
-
-            Self::ChronoDateTimeWithTimeZone(v) => array_type_of(v),
+            Self::Timestamp(v) => array_type_of(v),
 
             Self::Uuid(v) => array_type_of(v),
 

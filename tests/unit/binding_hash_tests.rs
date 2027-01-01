@@ -10,13 +10,9 @@ fn key(value: &Value) -> u64 {
 }
 
 #[test]
-fn binding_hash_preserves_decimal_scale_and_timestamp_offset() {
+fn binding_hash_preserves_decimal_scale() {
     let a = Value::from(Decimal::new(10, 1));
     let b = Value::from(Decimal::new(100, 2));
-    assert_eq!(a, b);
-    assert_ne!(key(&a), key(&b));
-    let a = Value::from(chrono::DateTime::parse_from_rfc3339("2026-11-01T12:00:00+00:00").unwrap());
-    let b = Value::from(chrono::DateTime::parse_from_rfc3339("2026-11-01T14:00:00+02:00").unwrap());
     assert_eq!(a, b);
     assert_ne!(key(&a), key(&b));
     assert_eq!(key(&a), key(&a.clone()));
